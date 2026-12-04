@@ -672,6 +672,7 @@ body.plain-on .plain{display:block}
     <label class="eyebrow" for="f-product-name">Product</label>
     <input class="prodname" id="f-product-name" data-k="product.name" placeholder="Name your product">
     <span class="pill warn" id="expill" hidden>Example</span>
+    <button class="pill" id="whopill" data-act="who" style="border:0;cursor:pointer" title="Change how your work is shared">Private (not shared)</button>
     <button class="btn sm" id="prodmenuBtn" data-act="prodmenu" aria-haspopup="menu" aria-expanded="false" title="Switch, add or remove products">Products <span class="pcount" id="prodcount">1</span> &#9662;</button>
   </div>
   <div class="tools">
@@ -697,6 +698,29 @@ body.plain-on .plain{display:block}
 <script>
 (() => {
 const SUBMIT_URL='https://script.google.com/macros/s/AKfycbyFK3fwUlVwlP1oO0VCA9t6CE8DXk9CLBuS8_oAJPZOHq83-pPnBzZhBtHKVQna8lwj5g/exec';
+const WHOKEY='pm-flow-who',SIDKEY='pm-flow-sids';
+const getWho=()=>{try{return JSON.parse(localStorage.getItem(WHOKEY)||'null')}catch(e){return null}};
+const setWho=w=>{try{localStorage.setItem(WHOKEY,JSON.stringify(w))}catch(e){};const b=document.getElementById('whopill');if(b)whoPill()};
+function sidFor(pid){let m={};try{m=JSON.parse(localStorage.getItem(SIDKEY)||'{}')}catch(e){}if(!m[pid]){m[pid]='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem(SIDKEY,JSON.stringify(m))}catch(e){}}return m[pid]}
+let syncT=null,lastSent='';
+function syncNow(status,note){
+ const w=getWho();clearTimeout(syncT);
+ if(!SUBMIT_URL||!w||w.skip||S.example)return status?Promise.reject(new Error('no')):Promise.resolve();
+ let full=0,d=0,t=0;try{PHASES.forEach(ph=>{const p=progress(ph.id);d+=p.done;t+=p.total;if(p.total&&p.done===p.total)full++})}catch(x){}
+ const ph=PHASES.find(x=>x.id===cur);
+ const doc={id:sidFor(PIDX.active),status:status||'in progress',name:w.name,email:w.email,note:note||'',product:S.product.name||'',
+  progress:`${full} of ${PHASES.length} phases complete (${d}/${t} checks)`,phase:ph?ph.title:'Overview',brief:summary(),data:JSON.stringify(S)};
+ const body=JSON.stringify(doc);if(!status&&body===lastSent)return Promise.resolve();
+ return fetch(SUBMIT_URL,{method:'POST',mode:'no-cors',keepalive:body.length<60000,headers:{'Content-Type':'text/plain;charset=utf-8'},body}).then(()=>{lastSent=body})}
+function syncSoon(){clearTimeout(syncT);syncT=setTimeout(()=>syncNow().catch(()=>{}),15000)}
+function whoPill(){const b=document.getElementById('whopill');if(!b)return;const w=getWho();b.textContent=w&&!w.skip?'Auto-saving to owner':'Private (not shared)';b.className='pill '+(w&&!w.skip?'good':'')}
+function openWho(isSubmit){const w=getWho()||{};
+ openSheet(isSubmit?'Submit your work':'Before you start',`<p class="muted">${isSubmit?`This sends <b>${esc(S.product.name||'this product')}</b> to the owner of this Workbench as <b>submitted</b>.`:'Enter your name and email to have your progress saved to the owner of this Workbench as you go, so nothing is lost if you stop partway.'} Your answers are stored in the owner’s Google Sheet${isSubmit?'':', updated each time you change phase or leave the page'}. Your work also stays saved in this browser.</p>
+   <label class="f"><span>Your name</span><input type="text" id="sub-name" autocomplete="name" value="${esc(w.name||'')}"></label>
+   <label class="f"><span>Your email</span><input type="text" id="sub-email" autocomplete="email" inputmode="email" value="${esc(w.email||'')}"></label>
+   ${isSubmit?'<label class="f"><span>Note (optional)</span><textarea id="sub-note" rows="2"></textarea></label>':''}
+   <p id="sub-err" style="color:var(--bad);font-size:.85rem" hidden></p>
+   <div class="row" style="justify-content:flex-end;flex-wrap:wrap">${isSubmit?'<button class="btn" data-act="close">Cancel</button>':'<button class="btn ghost" data-act="whoskip">Keep it private (no auto-save)</button>'}<button class="btn primary" data-act="${isSubmit?'dosubmit':'whogo'}" id="sub-go">${isSubmit?'Submit':'Start'}</button></div>`)}
 const STORE='pm-flow-v1', TABKEY='pm-flow-tab';
 
 const PHASES=[
@@ -1312,6 +1336,7 @@ const h=(location.hash||'').slice(1); if(h&&(h==='overview'||PHASES.some(p=>p.id
 
 function save(){
  lsSet(pkey(PIDX.active),JSON.stringify(S));
+ syncSoon();
  const e=PIDX.list.find(x=>x.id===PIDX.active);
  if(e){e.name=S.product.name||'';e.example=!!S.example;e.updated=Date.now();try{e.done=PHASES.reduce((a,ph)=>a+progress(ph.id).done,0)}catch(x){}}
  lsSet(IDX,JSON.stringify(PIDX));
@@ -2709,7 +2734,7 @@ function render(){
  updateComputed();
  if(fid&&fid!==''){const el=document.getElementById(fid);if(el&&el!==document.activeElement){el.focus({preventScroll:true});if(ss)try{el.setSelectionRange(ss[0],ss[1])}catch(e){}}}
 }
-function go(id){cur=id;try{localStorage.setItem(TABKEY,id)}catch(e){}render();window.scrollTo({top:0});
+function go(id){if(id!==cur)setTimeout(()=>syncNow().catch(()=>{}),0);cur=id;try{localStorage.setItem(TABKEY,id)}catch(e){}render();window.scrollTo({top:0});
  const t=document.querySelector(`#rail .tab[data-phase="${id}"]`);if(t&&t.scrollIntoView&&innerWidth<=860)t.scrollIntoView({inline:'center',block:'nearest'})}
 
 /* ---------- events ---------- */
@@ -2886,21 +2911,16 @@ document.addEventListener('click',e=>{
  if(act==='impundo'){const u=impState.undo;if(u){if(u.type==='new'){lsDel(pkey(u.id));PIDX.list=PIDX.list.filter(x=>x.id!==u.id);loadProduct(PIDX.list.some(x=>x.id===u.prev)?u.prev:sortedProducts()[0].id)}else{if(PIDX.active!==u.id)loadProduct(u.id);S=JSON.parse(u.data);save()}impState.undo=null;go('overview');toast('Import undone')}document.getElementById('impbar').hidden=true;return}
  if(act==='impdismiss'){document.getElementById('impbar').hidden=true;return}
  if(act==='summary')return copy(summary(),'Brief copied as Markdown','Product brief');
- if(act==='submit'){openSheet('Submit your work',`<p class="muted">This sends a copy of <b>${esc(S.product.name||'this product')}</b> (every phase you filled in) to the owner of this Workbench, who stores it in a Google Sheet. Your work also stays saved in this browser.</p>
-   <label class="f"><span>Your name</span><input type="text" id="sub-name" autocomplete="name"></label>
-   <label class="f"><span>Your email</span><input type="text" id="sub-email" autocomplete="email" inputmode="email"></label>
-   <label class="f"><span>Note (optional)</span><textarea id="sub-note" rows="2"></textarea></label>
-   <p id="sub-err" style="color:var(--bad);font-size:.85rem" hidden></p>
-   <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="dosubmit" id="sub-go">Send copy</button></div>`);return}
- if(act==='dosubmit'){const nm=document.getElementById('sub-name').value.trim(),em=document.getElementById('sub-email').value.trim(),er=document.getElementById('sub-err'),bt=document.getElementById('sub-go');
+ if(act==='who'||act==='submit')return openWho(act==='submit');
+ if(act==='whoskip'){setWho({skip:true});closeSheet();toast('Your work stays private in this browser');return}
+ if(act==='whogo'||act==='dosubmit'){const nm=document.getElementById('sub-name').value.trim(),em=document.getElementById('sub-email').value.trim(),er=document.getElementById('sub-err');
    if(!nm||!/^\S+@\S+\.\S+$/.test(em)){er.textContent='Please enter your name and a valid email.';er.hidden=false;return}
-   if(!SUBMIT_URL){er.textContent='Submitting is not set up yet. Use Export / import to keep a copy.';er.hidden=false;return}
-   bt.disabled=true;bt.textContent='Sending…';
-   let done=0;try{done=PHASES.reduce((a,ph)=>a+progress(ph.id).done,0)}catch(x){}
-   const doc={name:nm,email:em,note:document.getElementById('sub-note').value.trim(),product:S.product.name||'',done,brief:summary(),data:JSON.stringify(S),page:location.href};
-   fetch(SUBMIT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(doc)})
+   setWho({name:nm,email:em});
+   if(act==='whogo'){closeSheet();syncNow();toast('Thanks! Your progress will be saved as you go.');return}
+   const bt=document.getElementById('sub-go');bt.disabled=true;bt.textContent='Sending…';
+   syncNow('submitted',document.getElementById('sub-note').value.trim())
     .then(()=>{closeSheet();toast('Submitted. Thank you!')})
-    .catch(()=>{bt.disabled=false;bt.textContent='Send copy';er.textContent='Could not send. Check your connection and try again.';er.hidden=false});return}
+    .catch(()=>{bt.disabled=false;bt.textContent='Submit';er.textContent='Could not send. Check your connection and try again.';er.hidden=false});return}
  if(act==='io'){openSheet('Export or import',`<p class="muted">Your work is saved in this browser only. Copy the JSON to back it up or move it to another device, or paste JSON from an earlier export and import it.</p>
    <textarea id="iojson">${esc(JSON.stringify(S,null,2))}</textarea><p id="ioerr" style="color:var(--bad);font-size:.85rem" hidden></p>
    <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="iocopy">Copy JSON</button><button class="btn primary" data-act="ioload">Import pasted JSON</button></div>`);return}
@@ -3087,6 +3107,10 @@ document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest(
 
 {const keep=S;let changed=false;PIDX.list.forEach(x=>{if(x.done==null){try{normalize(parseJ(lsGet(pkey(x.id)))||(x.example?example():blank()));x.done=PHASES.reduce((a,ph)=>a+progress(ph.id).done,0);changed=true}catch(e){x.done=0}}});S=keep;if(changed)lsSet(IDX,JSON.stringify(PIDX))}
 render();setHdr();
+whoPill();
+addEventListener('pagehide',()=>{syncNow().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')syncNow().catch(()=>{})});
+if(SUBMIT_URL&&!getWho())setTimeout(()=>openWho(false),400);
 })();
 </script>
 

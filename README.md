@@ -6,4 +6,4 @@ Live: https://aarjav11-ux.github.io/product-lifecycle-workbench/
 
 Data is saved in your browser (localStorage). The "Import transcript" feature needs Claude, so it only works when the page is opened on claude.ai.
 
-Submissions go to a Google Sheet through `apps-script.js` (Apps Script web app).
+Progress auto-saves to a Google Sheet (one row per person and product, updated as they go) once the visitor enters their name and email; Submit marks the row "Submitted". Visitors can choose to keep their work private instead. Sheet script: `apps-script.js`.
