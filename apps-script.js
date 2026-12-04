@@ -27,6 +27,8 @@ function doPost(e) {
     const vals = [d.name, d.email, d.product, finalStatus, d.progress, d.phase, d.note || ''].concat(chunks(d.brief, 2), chunks(d.data, 6), [id]);
     if (row) sheet.getRange(row, 2, 1, vals.length + 1).setValues([[now].concat(vals)]);
     else { sheet.appendRow([now, now].concat(vals)); row = sheet.getLastRow(); }
+    sheet.getRange(row, 1, 1, HEAD.length).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setVerticalAlignment('top');
+    sheet.setRowHeightsForced(row, 1, 21);
     const isNew = !prevStatus, justSubmitted = status === 'Submitted' && prevStatus !== 'Submitted';
     if (isNew || justSubmitted) {
       try {
