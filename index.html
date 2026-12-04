@@ -678,6 +678,7 @@ body.plain-on .plain{display:block}
     <label class="switch" title="Show a simple explanation under every section"><input type="checkbox" id="plainToggle" checked> Plain words</label>
     <button class="btn primary" data-act="import">Import transcript</button>
     <button class="btn" data-act="glossary">Glossary</button>
+    <button class="btn primary" data-act="submit" title="Send a copy of this product’s work to the Workbench owner">Submit</button>
     <button class="btn" data-act="summary" title="Copy a Markdown brief of the whole flow">Copy brief</button>
     <button class="btn" data-act="io">Export / import</button>
     <button class="btn ghost" data-act="reset">Reset</button>
@@ -695,6 +696,7 @@ body.plain-on .plain{display:block}
 
 <script>
 (() => {
+const SUBMIT_URL='https://script.google.com/macros/s/AKfycbyFK3fwUlVwlP1oO0VCA9t6CE8DXk9CLBuS8_oAJPZOHq83-pPnBzZhBtHKVQna8lwj5g/exec';
 const STORE='pm-flow-v1', TABKEY='pm-flow-tab';
 
 const PHASES=[
@@ -2884,6 +2886,21 @@ document.addEventListener('click',e=>{
  if(act==='impundo'){const u=impState.undo;if(u){if(u.type==='new'){lsDel(pkey(u.id));PIDX.list=PIDX.list.filter(x=>x.id!==u.id);loadProduct(PIDX.list.some(x=>x.id===u.prev)?u.prev:sortedProducts()[0].id)}else{if(PIDX.active!==u.id)loadProduct(u.id);S=JSON.parse(u.data);save()}impState.undo=null;go('overview');toast('Import undone')}document.getElementById('impbar').hidden=true;return}
  if(act==='impdismiss'){document.getElementById('impbar').hidden=true;return}
  if(act==='summary')return copy(summary(),'Brief copied as Markdown','Product brief');
+ if(act==='submit'){openSheet('Submit your work',`<p class="muted">This sends a copy of <b>${esc(S.product.name||'this product')}</b> (every phase you filled in) to the owner of this Workbench, who stores it in a Google Sheet. Your work also stays saved in this browser.</p>
+   <label class="f"><span>Your name</span><input type="text" id="sub-name" autocomplete="name"></label>
+   <label class="f"><span>Your email</span><input type="text" id="sub-email" autocomplete="email" inputmode="email"></label>
+   <label class="f"><span>Note (optional)</span><textarea id="sub-note" rows="2"></textarea></label>
+   <p id="sub-err" style="color:var(--bad);font-size:.85rem" hidden></p>
+   <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="dosubmit" id="sub-go">Send copy</button></div>`);return}
+ if(act==='dosubmit'){const nm=document.getElementById('sub-name').value.trim(),em=document.getElementById('sub-email').value.trim(),er=document.getElementById('sub-err'),bt=document.getElementById('sub-go');
+   if(!nm||!/^\S+@\S+\.\S+$/.test(em)){er.textContent='Please enter your name and a valid email.';er.hidden=false;return}
+   if(!SUBMIT_URL){er.textContent='Submitting is not set up yet. Use Export / import to keep a copy.';er.hidden=false;return}
+   bt.disabled=true;bt.textContent='Sending…';
+   let done=0;try{done=PHASES.reduce((a,ph)=>a+progress(ph.id).done,0)}catch(x){}
+   const doc={name:nm,email:em,note:document.getElementById('sub-note').value.trim(),product:S.product.name||'',done,brief:summary(),data:JSON.stringify(S),page:location.href};
+   fetch(SUBMIT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(doc)})
+    .then(()=>{closeSheet();toast('Submitted. Thank you!')})
+    .catch(()=>{bt.disabled=false;bt.textContent='Send copy';er.textContent='Could not send. Check your connection and try again.';er.hidden=false});return}
  if(act==='io'){openSheet('Export or import',`<p class="muted">Your work is saved in this browser only. Copy the JSON to back it up or move it to another device, or paste JSON from an earlier export and import it.</p>
    <textarea id="iojson">${esc(JSON.stringify(S,null,2))}</textarea><p id="ioerr" style="color:var(--bad);font-size:.85rem" hidden></p>
    <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="iocopy">Copy JSON</button><button class="btn primary" data-act="ioload">Import pasted JSON</button></div>`);return}
