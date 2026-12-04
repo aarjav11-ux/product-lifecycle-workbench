@@ -1,6 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <meta charset="utf-8">
-<title>Product Lifecycle Workbench</title>
+<title>PLW · Product Lifecycle Workbench</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -667,7 +667,7 @@ body.plain-on .plain{display:block}
 <header class="top" id="top">
   <div class="brand">
     <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="#f0b429" stroke-width="2" stroke-dasharray="4 2.2"/><circle cx="9" cy="9" r="2.2" fill="#f0b429"/></svg></div>
-    <div class="appname"><b>Product Lifecycle Workbench</b><span>Strategy to launch, for any product</span></div>
+    <div class="appname"><b>PLW · Product Lifecycle Workbench</b><span>Strategy to launch, for any product</span></div>
   </div>
   <div class="prodbox">
     <label class="eyebrow" for="f-product-name">Product</label>
@@ -678,7 +678,6 @@ body.plain-on .plain{display:block}
   </div>
   <div class="tools">
     <label class="switch" title="Show a simple explanation under every section"><input type="checkbox" id="plainToggle" checked> Plain words</label>
-    <button class="btn primary" data-act="import">Import transcript</button>
     <button class="btn" data-act="glossary">Glossary</button>
     <button class="btn primary" data-act="submit" title="Send a copy of this product’s work to the Workbench owner">Submit</button>
     <button class="btn" data-act="summary" title="Copy a Markdown brief of the whole flow">Copy brief</button>
@@ -1637,12 +1636,12 @@ V.overview=()=>{
  const feats=S.priority.features.filter(f=>filled(f.name)).map(f=>({...f,...featScore(f)})).sort((a,b)=>b.score-a.score);
  const needs=S.discovery.needs.filter(x=>filled(x.need)).sort((a,b)=>oppScore(b)-oppScore(a));
  const ab=abTest(), m=aarm();
- const hero=`<div class="hero"><div class="eyebrow">Product Lifecycle Workbench</div><h2>Take any product from strategy to launch</h2><p class="lede">A guided workspace for product managers. Work through seven phases, from vision and discovery to launch and iteration, with the frameworks, scoring and checks built in. Use it for a product you already run or one you are just starting.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="newproduct">Start a new product</button><button class="btn" data-act="import">Import a meeting transcript</button></div></div>`;
+ const hero=`<div class="hero"><div class="eyebrow">PLW · Product Lifecycle Workbench</div><h2>Take any product from strategy to launch</h2><p class="lede">A guided workspace for product managers. Work through seven phases, from vision and discovery to launch and iteration, with the frameworks, scoring and checks built in. Use it for a product you already run or one you are just starting.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="newproduct">Start a new product</button><button class="btn" data-act="import">Import a meeting transcript</button></div></div>`;
  const tot=totalMilestones();
  const plist=`<div class="prodlist"><span class="eyebrow">Your products</span><div class="pchips">${sortedProducts().map(x=>`<button class="pchip ${x.id===PIDX.active?'cur':''}" data-act="switchprod" data-id="${esc(x.id)}"><b>${esc(x.name||'Untitled product')}</b><span class="row" style="gap:6px">${x.example?'<span class="pill warn">Example</span>':''}${x.id===PIDX.active?'<span class="pill acc">Open</span>':''}</span><small>${x.done||0} of ${tot} milestones \u00b7 ${ago(x.updated)}</small></button>`).join('')}<button class="pchip add" data-act="newproduct">+ New product</button></div></div>`;
  const banner=S.example?`<div class="banner"><p><b>Example project loaded.</b> \u201c${esc(S.product.name||'Huddle')}\u201d is a made-up product, included so you can see how the phases connect. Explore or edit it freely, then choose \u201cStart a new product\u201d when you are ready.</p></div>`:'';
  const all=PHASES.map(p=>progress(p.id)), totalDone=all.reduce((a,b)=>a+b.done,0), total=all.reduce((a,b)=>a+b.total,0);
- const impcta=`<div class="impcta"><div><b>Have notes from a meeting?</b><p class="muted">Paste or upload a transcript and Claude suggests what to fill in across all seven phases. You approve every change.</p></div><button class="btn primary" data-act="import">Import transcript</button></div>`;
+ const impcta='';
  return `${hero}${plist}${banner}<div class="phead"><div class="prodhead"><div class="eyebrow">${S.example?'Example product':'Your product'}</div><h2>${esc(S.product.name||'Untitled product')}${S.example?'<span class="pill warn">Example</span>':''}</h2><input type="text" id="f-product-line" data-k="product.line" value="${esc(S.product.line)}" placeholder="One-line description of your product" aria-label="One-line description"><p class="plain" style="margin-top:10px">This page shows the seven steps of making a product and how far along each one is. Tap any word with a dotted underline, like ${T('aarm')}, for a simple explanation.</p></div>
  <div class="pscore"><div class="big num">${totalDone}<small>/${total}</small></div><div class="eyebrow" style="margin-top:6px">milestones done</div></div></div>
  <div class="flowline" aria-label="Lifecycle progress">${PHASES.map((p,i)=>{const f=all[i].frac;return`<div class="fl ${f>=1?'done':f>0?'part':''}"><span>${String(i+1).padStart(2,'0')} ${p.short}</span></div>`}).join('')}</div>
@@ -2980,7 +2979,7 @@ const PH_OF={product:'Overview',strategy:'1 \u00b7 Strategy',discovery:'2 \u00b7
 const IMP_MAX=150000;
 let impState={text:'',fileNote:'',mode:'',busy:false,ctl:null,proposal:null,summary:'',error:'',undo:null};
 let samplerP=null;
-const getSampler=()=>samplerP||(samplerP=(window.claude&&typeof window.claude.use==='function')?Promise.resolve(window.claude.use('sample')).catch(()=>null):Promise.resolve(null));
+const getSampler=()=>samplerP||(samplerP=Promise.resolve(null));
 const cleanCaptions=t=>t.replace(/^\ufeff/,'').replace(/^WEBVTT.*$/m,'').split(/\r?\n/).filter(l=>!/^\s*\d+\s*$/.test(l)&&!/-->/.test(l)&&!/^(NOTE|STYLE|REGION)\b/.test(l)).join('\n').replace(/<[^>]+>/g,'').replace(/\n{3,}/g,'\n\n').trim();
 function impCoerce(spec,v){
  if(v==null||v==='')return null;
@@ -3053,9 +3052,9 @@ function impView(){
    ${x.kind==='set'?`${x.old!==''&&x.old!=null?`<p class="impold">${esc(clip(String(x.old),200))}</p>`:''}<p class="impnew">${esc(String(x.value))}</p>`:`<p class="impnew">${itemText(x.path,x.value)}</p>`}
    ${x.quote?`<p class="impq">\u201c${esc(x.quote)}\u201d</p>`:''}</div></label>`).join('')}</div>`).join('')}</div>
   <div class="row" style="justify-content:space-between;flex-wrap:wrap"><button class="btn" data-act="impback">\u2190 Back to transcript</button><button class="btn primary" data-act="impapply" ${on?'':'disabled'}>Apply ${on} change${on===1?'':'s'}</button></div>`
-  :`<p>Claude didn\u2019t find anything in this transcript that maps to the workbench. Try a longer transcript, or one where the product is discussed in more detail.</p><button class="btn" data-act="impback">\u2190 Back to transcript</button>`}`}
+  :`<p>PLW didn\u2019t find anything in this transcript that maps to the workbench. Try a longer transcript, or one where the product is discussed in more detail.</p><button class="btn" data-act="impback">\u2190 Back to transcript</button>`}`}
  const mode=st.mode||(S.example?'blank':'add');
- return `<p class="muted">Paste a meeting transcript or upload text files. Claude reads it and suggests what to fill in across all seven phases. You review every suggestion before anything changes.</p>
+ return `<p class="muted">Paste a meeting transcript or upload text files. PLW reads it and suggests what to fill in across all seven phases. You review every suggestion before anything changes.</p>
   <div class="drop" id="impdrop"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span style="font-size:.86rem"><b>Upload</b> .txt, .md, .vtt or .srt files, or drop them here</span><label class="btn sm" for="impfile">Choose files</label><input type="file" id="impfile" accept=".txt,.md,.markdown,.vtt,.srt,.csv,.json,.log,text/plain,text/markdown,text/vtt" multiple hidden></div>
   ${st.fileNote?`<p class="muted" style="font-size:.8rem;margin-top:6px">${esc(st.fileNote)}</p>`:''}</div>
   <textarea id="imptext" rows="12" placeholder="Paste the transcript here\u2026" aria-label="Transcript">${esc(st.text)}</textarea>
@@ -3063,16 +3062,16 @@ function impView(){
   <fieldset class="impmode"><legend class="eyebrow">Where should it go?</legend>
    <label class="chk"><input type="radio" name="impmode" value="blank" ${mode==='blank'?'checked':''}><span>Create a new product from it${S.example?'<small>Recommended: the example product is open now</small>':'<small>Your other products stay as they are</small>'}</span></label>
    <label class="chk"><input type="radio" name="impmode" value="add" ${mode==='add'?'checked':''}><span>Add to the open product<small>${esc(S.product.name||'Untitled')}. Existing items are not duplicated.</small></span></label></fieldset>
-  <div id="impstatus">${st.busy?`<div class="verdict wait"><b>Reading\u2026</b><p id="impprog">Claude is reading the transcript. Long transcripts can take a minute or two.</p><button class="btn sm" data-act="impstop">Stop</button></div>`:st.error?`<p class="callout" style="background:var(--bad-soft)">${esc(st.error)}</p>`:''}</div>
-  <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="impgo" ${st.busy?'disabled':''}>Read transcript with Claude</button></div>`;
+  <div id="impstatus">${st.busy?`<div class="verdict wait"><b>Reading\u2026</b><p id="impprog">PLW is reading the transcript. Long transcripts can take a minute or two.</p><button class="btn sm" data-act="impstop">Stop</button></div>`:st.error?`<p class="callout" style="background:var(--bad-soft)">${esc(st.error)}</p>`:''}</div>
+  <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="impgo" ${st.busy?'disabled':''}>Read transcript</button></div>`;
 }
 function openImport(){openSheet('Import from a meeting transcript',impView(),'wide')}
-function impErrCopy(c){return({not_granted:'Claude wasn\u2019t allowed for this page. Allow it in the artifact\u2019s permissions, then try again.',sampling_disabled:'Claude isn\u2019t available for this account.',rate_limited:'You\u2019ve hit a usage limit for now. Try again in a little while.',session_expired:'Your session expired. Sign in to claude.ai again, then retry.',prompt_too_large:'The transcript is too long. Paste a shorter part, such as one meeting at a time.',refused:'Claude declined to process this transcript.',invalid_json:'Claude\u2019s answer couldn\u2019t be read. Try again.',empty_completion:'Claude returned nothing. Try a longer or clearer transcript.'})[c]||'Something went wrong while reading the transcript. Try again.'}
+function impErrCopy(c){return({not_granted:'PLW wasn\u2019t allowed for this page. Try again later.',sampling_disabled:'PLW isn\u2019t available for this account.',rate_limited:'You\u2019ve hit a usage limit for now. Try again in a little while.',session_expired:'Your session expired. Reload the page, then retry.',prompt_too_large:'The transcript is too long. Paste a shorter part, such as one meeting at a time.',refused:'PLW declined to process this transcript.',invalid_json:'The answer couldn\u2019t be read. Try again.',empty_completion:'PLW returned nothing. Try a longer or clearer transcript.'})[c]||'Something went wrong while reading the transcript. Try again.'}
 async function impRun(){
  const st=impState;const r=document.querySelector('input[name="impmode"]:checked');st.mode=r?r.value:(S.example?'blank':'add');
  if(!filled(st.text)){st.error='Paste a transcript or upload a file first.';openImport();return}
  const sample=await getSampler();
- if(!sample){st.error='Claude can only read transcripts when this page is open on claude.ai. Open the artifact there and try again.';openImport();return}
+ if(!sample){st.error='Transcript import isn\u2019t available in this version.';openImport();return}
  st.busy=true;st.error='';st.ctl=new AbortController();openImport();
  try{
   const res=await sample.json(impPrompt(st.text.slice(0,IMP_MAX),st.mode),{signal:st.ctl.signal,onText:({text})=>{const el=document.getElementById('impprog');if(el)el.textContent=`Writing suggestions\u2026 ${fmt(text.length)} characters so far.`}});
