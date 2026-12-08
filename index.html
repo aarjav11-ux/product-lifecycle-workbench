@@ -684,6 +684,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(-
 .switch input,.switch input::after{border-radius:0}
 .switch input:checked{background:var(--ink)}
 .logo{background:var(--ink)}
+#acctBtn{white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .hero .eyebrow::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cta);margin-right:8px;vertical-align:1px}
 </style>
 
@@ -697,6 +698,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(-
     <input class="prodname" id="f-product-name" data-k="product.name" placeholder="Name your product">
     <span class="pill warn" id="expill" hidden>Example</span>
     <button class="pill" id="whopill" data-act="who" style="border:0;cursor:pointer" title="Change how your work is shared">Private (not shared)</button>
+    <button class="btn sm" id="acctBtn" data-act="acct" hidden>Sign in</button>
     <button class="btn sm" id="prodmenuBtn" data-act="prodmenu" aria-haspopup="menu" aria-expanded="false" title="Switch, add or remove products">Products <span class="pcount" id="prodcount">1</span> &#9662;</button>
   </div>
   <div class="tools">
@@ -718,10 +720,75 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(-
 <div class="pop" id="pop" role="dialog" aria-live="polite" hidden></div>
 <div class="pmenu" id="prodmenu" role="menu" hidden></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 (() => {
 const SUBMIT_URL='https://script.google.com/macros/s/AKfycbyFK3fwUlVwlP1oO0VCA9t6CE8DXk9CLBuS8_oAJPZOHq83-pPnBzZhBtHKVQna8lwj5g/exec';
 const WHOKEY='pm-flow-who',SIDKEY='pm-flow-sids';
+/* Accounts (Firebase, free Spark plan). Paste the web app config from the Firebase console here.
+   Leave apiKey empty to run without accounts: everything then stays in this browser as before.
+   Data lives in Firestore at users/{uid}/products/{productId}; firebase/firestore.rules limits each user to their own. */
+const FIREBASE_CONFIG={apiKey:'AIzaSyD7XHfhx0SYiiTxC3bEhiQ2LgTi3v-Kcuo',authDomain:'plw-workbench.firebaseapp.com',projectId:'plw-workbench',appId:'1:79367344860:web:394b16ad23787120e35a19'};
+const AUTH_SEEN='pm-flow-signin-seen',EMAIL_FOR_LINK='pm-flow-link-email';
+let fb=null,fbAuth=null,fbDb=null,USER=null,cloudT=null;
+try{if(FIREBASE_CONFIG.apiKey&&window.firebase){fb=firebase.initializeApp(FIREBASE_CONFIG);fbAuth=firebase.auth();fbDb=firebase.firestore()}}catch(e){console.warn('Accounts unavailable',e);fb=null}
+const prodCol=()=>fbDb.collection('users').doc(USER.uid).collection('products');
+function acctBtn(){const b=document.getElementById('acctBtn');if(!b)return;b.hidden=!fb;
+ b.textContent=USER?(USER.email||USER.displayName||'Account'):'Sign in';
+ b.title=USER?'Signed in: your products are saved to your account':'Sign in to save your products to your account and open them on any device'}
+async function cloudPush(id){
+ if(!fb||!USER)return;const e=PIDX.list.find(x=>x.id===id);if(!e||e.example)return;
+ const data=id===PIDX.active?S:parseJ(lsGet(pkey(id)));if(!data||data.example)return;
+ await prodCol().doc(id).set({name:e.name||'',data:JSON.stringify(data),updated:e.updated||Date.now()});
+}
+function cloudSoon(){if(!fb||!USER)return;clearTimeout(cloudT);const id=PIDX.active;cloudT=setTimeout(()=>cloudPush(id).catch(err=>console.warn(err)),2500)}
+function cloudNow(){if(!fb||!USER||!cloudT)return;clearTimeout(cloudT);cloudT=null;cloudPush(PIDX.active).catch(()=>{})}
+function cloudDelete(id){if(!fb||!USER)return;prodCol().doc(id).delete().catch(err=>console.warn(err))}
+async function cloudSync(){
+ /* Two-way merge by last-updated time: pull products from the account, then push anything newer in this browser. */
+ if(!fb||!USER)return;
+ let snap;try{snap=await prodCol().get()}catch(err){console.warn(err);toast('Could not load your saved products');return}
+ const cloud=new Map();snap.forEach(d=>cloud.set(d.id,d.data()));
+ let changed=false;
+ cloud.forEach((r,id)=>{const e=PIDX.list.find(x=>x.id===id),t=+r.updated||0;
+  if(!e||(e.updated||0)<t){lsSet(pkey(id),r.data);if(e){e.name=r.name||'';e.updated=t;e.done=null}else PIDX.list.push({id,name:r.name||'',example:false,updated:t,done:null});changed=true}});
+ for(const e of PIDX.list){if(e.example)continue;const r=cloud.get(e.id);if(!r||(+r.updated||0)<(e.updated||0)){try{await cloudPush(e.id)}catch(err){console.warn(err)}}}
+ if(!changed)return;
+ const cur0=PIDX.list.find(x=>x.id===PIDX.active);
+ if(!cur0||cur0.example){const mine=PIDX.list.filter(x=>!x.example).sort((a,b)=>(b.updated||0)-(a.updated||0));if(mine.length)PIDX.active=mine[0].id}
+ PIDX.list.forEach(x=>{if(x.done==null){try{normalize(parseJ(lsGet(pkey(x.id)))||blank());x.done=PHASES.reduce((a,ph)=>a+progress(ph.id).done,0)}catch(err){x.done=0}}});
+ const a=PIDX.list.find(x=>x.id===PIDX.active);normalize(parseJ(lsGet(pkey(PIDX.active)))||(a&&a.example?example():blank()));
+ lsSet(IDX,JSON.stringify(PIDX));render();setHdr();
+}
+function openSignin(){
+ openSheet('Sign in',`<p class="muted">Sign in to save your products to your account and open them on any device. Without an account, your work stays in this browser only.</p>
+   <button class="btn primary" data-act="google" style="justify-content:center">Continue with Google</button>
+   <p class="eyebrow" style="text-align:center;margin:4px 0">or get a sign-in link by email</p>
+   <label class="f"><span>Your email</span><input type="text" id="si-email" autocomplete="email" inputmode="email"></label>
+   <p id="si-err" style="color:var(--bad);font-size:.85rem" hidden></p>
+   <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost" data-act="siskip">Continue without an account</button><button class="btn" data-act="sisend" id="si-go">Email me a link</button></div>`)}
+function openAcct(){
+ openSheet('Your account',`<p>Signed in as <b>${esc(USER.email||USER.displayName||'')}</b>.</p><p class="muted">Your products are saved to your account as you work, and also kept in this browser.</p>
+   <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="close">Close</button><button class="btn" data-act="signout">Sign out</button></div>`)}
+function siErr(m){const e=document.getElementById('si-err');if(e){e.textContent=m;e.hidden=!m}}
+function authMsg(err){const c=(err&&err.code)||'';
+ if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return '';
+ if(c==='auth/invalid-email')return 'That email address doesn\u2019t look right.';
+ if(c==='auth/unauthorized-domain')return 'Sign-in isn\u2019t enabled for this site yet.';
+ if(c==='auth/network-request-failed')return 'No connection. Check your internet and try again.';
+ return 'Sign-in didn\u2019t work. Please try again.'}
+function authStart(){
+ if(!fb)return;
+ fbAuth.onAuthStateChanged(u=>{const was=USER&&USER.uid;USER=u||null;acctBtn();if(USER&&USER.uid!==was)setTimeout(()=>cloudSync().catch(err=>console.warn(err)),0)});
+ if(fbAuth.isSignInWithEmailLink(location.href)){
+  let em=lsGet(EMAIL_FOR_LINK);if(!em)em=prompt('Confirm your email to finish signing in')||'';
+  const clean=()=>history.replaceState(null,'',location.pathname);
+  if(em)fbAuth.signInWithEmailLink(em,location.href).then(()=>{lsDel(EMAIL_FOR_LINK);lsSet(AUTH_SEEN,'1');clean();toast('Signed in. Your products are saved to your account.')}).catch(err=>{clean();toast(authMsg(err)||'That sign-in link has expired. Ask for a new one.')});
+  else clean();
+ }
+}
 const getWho=()=>{try{return JSON.parse(localStorage.getItem(WHOKEY)||'null')}catch(e){return null}};
 const setWho=w=>{try{localStorage.setItem(WHOKEY,JSON.stringify(w))}catch(e){};const b=document.getElementById('whopill');if(b)whoPill()};
 function sidFor(pid){let m={};try{m=JSON.parse(localStorage.getItem(SIDKEY)||'{}')}catch(e){}if(!m[pid]){m[pid]='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem(SIDKEY,JSON.stringify(m))}catch(e){}}return m[pid]}
@@ -1363,6 +1430,7 @@ function save(){
  const e=PIDX.list.find(x=>x.id===PIDX.active);
  if(e){e.name=S.product.name||'';e.example=!!S.example;e.updated=Date.now();try{e.done=PHASES.reduce((a,ph)=>a+progress(ph.id).done,0)}catch(x){}}
  lsSet(IDX,JSON.stringify(PIDX));
+ cloudSoon();
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const getP=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
@@ -2918,7 +2986,7 @@ document.addEventListener('click',e=>{
  if(act==='dupprod'){const d=JSON.parse(JSON.stringify(S));d.product.name=(S.product.name||'Untitled product')+' (copy)';d.example=false;createProduct(d,'overview','Duplicated. You are now editing the copy.');return}
  if(act==='addexample'){createProduct(example(),'overview','Example product added');return}
  if(act==='delprod'){closeMenu();openSheet('Delete product',`<p>Delete <b>${esc(S.product.name||'Untitled product')}</b>? Everything in it is removed from this browser and can\u2019t be recovered. Use Export / import first if you want a copy.</p><div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="close">Cancel</button><button class="btn danger" data-act="dodelprod">Delete product</button></div>`);return}
- if(act==='dodelprod'){const id=PIDX.active,nm=S.product.name||'Untitled product';lsDel(pkey(id));PIDX.list=PIDX.list.filter(x=>x.id!==id);
+ if(act==='dodelprod'){const id=PIDX.active,nm=S.product.name||'Untitled product';lsDel(pkey(id));cloudDelete(id);PIDX.list=PIDX.list.filter(x=>x.id!==id);
    if(!PIDX.list.length){const nid=newId();PIDX.list.push({id:nid,name:'',example:true,updated:Date.now(),done:0});PIDX.active=nid;S=example();save()}else loadProduct(sortedProducts()[0].id);
    impState.undo=null;document.getElementById('impbar').hidden=true;closeSheet();go('overview');toast('Deleted '+nm);return}
  if(act==='blank'){S=blank();save();go('strategy');toast('Blank project started');return}
@@ -2934,6 +3002,13 @@ document.addEventListener('click',e=>{
  if(act==='impundo'){const u=impState.undo;if(u){if(u.type==='new'){lsDel(pkey(u.id));PIDX.list=PIDX.list.filter(x=>x.id!==u.id);loadProduct(PIDX.list.some(x=>x.id===u.prev)?u.prev:sortedProducts()[0].id)}else{if(PIDX.active!==u.id)loadProduct(u.id);S=JSON.parse(u.data);save()}impState.undo=null;go('overview');toast('Import undone')}document.getElementById('impbar').hidden=true;return}
  if(act==='impdismiss'){document.getElementById('impbar').hidden=true;return}
  if(act==='summary')return copy(summary(),'Brief copied as Markdown','Product brief');
+ if(act==='acct')return USER?openAcct():openSignin();
+ if(act==='google'){fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(()=>{lsSet(AUTH_SEEN,'1');closeSheet();toast('Signed in. Your products are saved to your account.')}).catch(err=>siErr(authMsg(err)));return}
+ if(act==='sisend'){const em=(document.getElementById('si-email').value||'').trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return siErr('Enter a valid email address.');
+   const go=document.getElementById('si-go');go.disabled=true;go.textContent='Sending\u2026';
+   fbAuth.sendSignInLinkToEmail(em,{url:location.origin+location.pathname,handleCodeInApp:true}).then(()=>{lsSet(EMAIL_FOR_LINK,em);lsSet(AUTH_SEEN,'1');closeSheet();toast('Check your email for the sign-in link')}).catch(err=>{go.disabled=false;go.textContent='Email me a link';siErr(authMsg(err))});return}
+ if(act==='siskip'){lsSet(AUTH_SEEN,'1');closeSheet();toast('Your work stays private in this browser');return}
+ if(act==='signout'){cloudNow();fbAuth.signOut().then(()=>{closeSheet();toast('Signed out. Your products are still in this browser.')});return}
  if(act==='who'||act==='submit')return openWho(act==='submit');
  if(act==='whoskip'){setWho({skip:true});closeSheet();toast('Your work stays private in this browser');return}
  if(act==='whogo'||act==='dosubmit'){const nm=document.getElementById('sub-name').value.trim(),em=document.getElementById('sub-email').value.trim(),er=document.getElementById('sub-err');
@@ -3141,7 +3216,10 @@ fillPH(document.getElementById('main'));
 whoPill();
 addEventListener('pagehide',()=>{syncNow().catch(()=>{})});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')syncNow().catch(()=>{})});
-if(SUBMIT_URL&&!getWho())setTimeout(()=>openWho(false),400);
+acctBtn();authStart();
+addEventListener('pagehide',cloudNow);
+if(fb){setTimeout(()=>{if(!USER&&!lsGet(AUTH_SEEN)&&!fbAuth.isSignInWithEmailLink(location.href))openSignin()},900)}
+else if(SUBMIT_URL&&!getWho())setTimeout(()=>openWho(false),400);
 })();
 </script>
 
