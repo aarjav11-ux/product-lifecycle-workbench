@@ -684,7 +684,10 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(-
 .switch input,.switch input::after{border-radius:0}
 .switch input:checked{background:var(--ink)}
 .logo{background:var(--ink)}
-#acctBtn{white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.acct{display:inline-flex;gap:6px;flex:none;padding-left:12px;border-left:1px solid var(--line)}
+.acct:not(:has(button:not([hidden]))){display:none}
+#acctBtn,#logoutBtn,#prodmenuBtn,#whopill{white-space:nowrap;flex:none}
+#acctBtn{max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .hero .eyebrow::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cta);margin-right:8px;vertical-align:1px}
 </style>
 
@@ -698,7 +701,6 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(-
     <input class="prodname" id="f-product-name" data-k="product.name" placeholder="Name your product">
     <span class="pill warn" id="expill" hidden>Example</span>
     <button class="pill" id="whopill" data-act="who" style="border:0;cursor:pointer" title="Change how your work is shared">Private (not shared)</button>
-    <button class="btn sm" id="acctBtn" data-act="acct" hidden>Sign in</button>
     <button class="btn sm" id="prodmenuBtn" data-act="prodmenu" aria-haspopup="menu" aria-expanded="false" title="Switch, add or remove products">Products <span class="pcount" id="prodcount">1</span> &#9662;</button>
   </div>
   <div class="tools">
@@ -708,6 +710,10 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(-
     <button class="btn" data-act="summary" title="Copy a Markdown brief of the whole flow">Copy brief</button>
     <button class="btn" data-act="io">Export / import</button>
     <button class="btn ghost" data-act="reset">Reset</button>
+    <span class="acct">
+      <button class="btn" id="acctBtn" data-act="acct" hidden>Sign in</button>
+      <button class="btn" id="logoutBtn" data-act="signout" hidden title="Log out of your account on this browser">Log out</button>
+    </span>
   </div>
 </header>
 <div class="shell">
@@ -736,6 +742,7 @@ let fb=null,fbAuth=null,fbDb=null,USER=null,cloudT=null;
 try{if(FIREBASE_CONFIG.apiKey&&window.firebase){fb=firebase.initializeApp(FIREBASE_CONFIG);fbAuth=firebase.auth();fbDb=firebase.firestore()}}catch(e){console.warn('Accounts unavailable',e);fb=null}
 const prodCol=()=>fbDb.collection('users').doc(USER.uid).collection('products');
 function acctBtn(){const b=document.getElementById('acctBtn');if(!b)return;b.hidden=!fb;
+ const lo=document.getElementById('logoutBtn');if(lo)lo.hidden=!(fb&&USER);
  b.textContent=USER?(USER.email||USER.displayName||'Account'):'Sign in';
  b.title=USER?'Signed in: your products are saved to your account':'Sign in to save your products to your account and open them on any device'}
 async function cloudPush(id){
@@ -771,7 +778,7 @@ function openSignin(){
    <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn ghost" data-act="siskip">Continue without an account</button><button class="btn" data-act="sisend" id="si-go">Email me a link</button></div>`)}
 function openAcct(){
  openSheet('Your account',`<p>Signed in as <b>${esc(USER.email||USER.displayName||'')}</b>.</p><p class="muted">Your products are saved to your account as you work, and also kept in this browser.</p>
-   <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="close">Close</button><button class="btn" data-act="signout">Sign out</button></div>`)}
+   <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-act="close">Close</button><button class="btn" data-act="signout">Log out</button></div>`)}
 function siErr(m){const e=document.getElementById('si-err');if(e){e.textContent=m;e.hidden=!m}}
 function authMsg(err){const c=(err&&err.code)||'';
  if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return '';
@@ -3008,7 +3015,7 @@ document.addEventListener('click',e=>{
    const go=document.getElementById('si-go');go.disabled=true;go.textContent='Sending\u2026';
    fbAuth.sendSignInLinkToEmail(em,{url:location.origin+location.pathname,handleCodeInApp:true}).then(()=>{lsSet(EMAIL_FOR_LINK,em);lsSet(AUTH_SEEN,'1');closeSheet();toast('Check your email for the sign-in link')}).catch(err=>{go.disabled=false;go.textContent='Email me a link';siErr(authMsg(err))});return}
  if(act==='siskip'){lsSet(AUTH_SEEN,'1');closeSheet();toast('Your work stays private in this browser');return}
- if(act==='signout'){cloudNow();fbAuth.signOut().then(()=>{closeSheet();toast('Signed out. Your products are still in this browser.')});return}
+ if(act==='signout'){cloudNow();fbAuth.signOut().then(()=>{closeSheet();toast('Logged out. Your products are still in this browser.')});return}
  if(act==='who'||act==='submit')return openWho(act==='submit');
  if(act==='whoskip'){setWho({skip:true});closeSheet();toast('Your work stays private in this browser');return}
  if(act==='whogo'||act==='dosubmit'){const nm=document.getElementById('sub-name').value.trim(),em=document.getElementById('sub-email').value.trim(),er=document.getElementById('sub-err');
